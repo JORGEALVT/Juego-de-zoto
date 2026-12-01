@@ -144,6 +144,7 @@ button.hum-btn:hover:not(:disabled) { border-color:#d8b8ff; color:#fff; box-shad
       <div class="char-grid" id="charGrid"></div>
       <div class="title-actions">
         <button id="startBtn">Encender la Primera Llama</button>
+        <button id="trainBtn">Entrenamiento</button>
         <button id="contBtn" class="hum-btn" style="display:none;">Continuar Partida</button>
         <button id="toggleKeysBtn">Ver Controles</button>
       </div>
@@ -4514,5 +4515,161 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
+<style>
+#tut{display:none;position:fixed;top:12px;right:12px;width:270px;z-index:20;padding:12px 14px;border:2px solid #694e26;border-radius:8px;background:linear-gradient(180deg,rgba(18,13,9,.95),rgba(10,7,5,.97));box-shadow:0 0 0 2px #000,0 0 36px rgba(255,110,30,.22);color:#a8987a;font-family:Georgia,serif;font-size:13px;line-height:1.45}
+#tut h2{font-family:Cinzel,Georgia,serif;color:#e6be5a;font-size:16px;margin-bottom:6px;text-shadow:0 0 18px rgba(255,138,43,.55),0 2px 0 #2a1a08}
+#tut .k{font-family:Cinzel,serif;color:#e8c36a;background:#17120d;border:1px solid #755c32;padding:0 5px;border-radius:3px;font-size:12px}
+#tut .st{margin-top:8px;color:#e6be5a;font-family:Cinzel,serif;font-size:12px}
+#tut ol{margin:8px 0 0;padding-left:18px;font-size:11px;color:#6f5e44}
+#tut li.on{color:#e6be5a}
+#tut li.ok{color:#7fbf6a;text-decoration:line-through}
+#tut .btns{display:flex;gap:8px;margin-top:10px}
+#tut button{flex:1;padding:7px 4px;font-family:Cinzel,serif;font-size:12px;color:#e6be5a;background:linear-gradient(180deg,#2e2419,#17120d);border:1px solid #755c32;border-radius:4px;cursor:pointer}
+#tut button:hover{box-shadow:0 0 16px rgba(255,120,30,.55)}
+#tut button:disabled{opacity:.4;cursor:default}
+#tut.on{display:block}
+@media (max-width:700px){#tut{top:auto;bottom:8px;left:8px;right:8px;width:auto}}
+</style>
+<div id="tut">
+  <h2 id="tLesson"></h2>
+  <div id="tText"></div>
+  <div class="st" id="tStatus"></div>
+  <ol id="tProg"></ol>
+  <div class="btns"><button id="tSkip">Saltar</button><button id="tRetry">Repetir</button><button id="tMenu">Menú</button></div>
+</div>
+<script>
+/* Capa de entrenamiento: envuelve el motor real del juego sin duplicar su render ni su combate. */
+(function(){
+const LESSONS = [
+  { t:'Moverse', d:'Usa <span class="k">W A S D</span> para moverte por la arena. Pulsa las cuatro teclas.', ev:'dirs', need:4 },
+  { t:'Rodar', d:'Pulsa <span class="k">Espacio</span> para rodar. Durante el giro eres invulnerable un instante.', ev:'roll' },
+  { t:'Ataque ligero', d:'Acércate al esqueleto de entrenamiento y mantén <span class="k">clic izquierdo</span>. Acierta 3 golpes.', ev:'hit', need:3 },
+  { t:'Ataque pesado', d:'Usa <span class="k">clic derecho</span> para el golpe pesado. Gasta más aguante y hace más daño.', ev:'heavy' },
+  { t:'Escudo', d:'Mantén <span class="k">Shift</span> un momento para cubrirte del ataque.', ev:'shield' },
+  { t:'Desvío', d:'Pulsa <span class="k">F</span> justo antes de que el esqueleto golpee. Logra 2 desvíos.', ev:'parry', need:2 },
+  { t:'Réplica', d:'Tras el desvío el esqueleto queda aturdido y vulnerable. Golpea con <span class="k">clic izquierdo</span> para una réplica crítica.', ev:'riposte' },
+  { t:'Furia Demoníaca', d:'Tu furia está llena. Pulsa <span class="k">B</span> para transformarte en forma demoníaca.', ev:'devil' },
+  { t:'La Hoguera', d:'Acércate al altar de la hoguera y pulsa <span class="k">E</span>. Al cerrarla, el entrenamiento termina.', ev:'bonfire' },
+  { t:'Graduado', d:'Has completado el entrenamiento. Pulsa <span class="k">Repetir</span> para practicar de nuevo.', ev:null }
+];
+let training = false, cur = 0, cnt = 0, shieldT = 0, done = [], dirsSeen = new Set(), lastAct = null;
+const $t = id => document.getElementById(id);
+
+function render(){
+  const L = LESSONS[cur];
+  $t('tLesson').textContent = (cur+1) + '. ' + L.t;
+  $t('tText').innerHTML = L.d;
+  let st;
+  if (L.ev === null) st = 'Entrenamiento completado';
+  else if (L.ev === 'shield') st = 'Mantenido ' + Math.min(shieldT, .8).toFixed(1) + ' / .8 s';
+  else st = 'Progreso ' + Math.min(cnt, L.need||1) + ' / ' + (L.need||1);
+  $t('tStatus').textContent = st;
+  $t('tProg').innerHTML = LESSONS.map((x,i) => '<li class="' + (done[i] ? 'ok' : i===cur ? 'on' : '') + '">' + x.t + '</li>').join('');
+  $t('tSkip').disabled = L.ev === null;
+}
+function setLesson(i){
+  cur = i; cnt = 0; shieldT = 0; dirsSeen.clear(); lastAct = P.act || null;
+  const L = LESSONS[i];
+  if (L.ev === 'devil') P.dtGauge = 100;
+  if (L.ev === null) done[i] = true;
+  render();
+}
+function complete(){
+  done[cur] = true; snd('kindle');
+  if (cur < LESSONS.length-1) setLesson(cur+1); else render();
+}
+function emit(ev){
+  const L = LESSONS[cur];
+  if (!training || !L || L.ev !== ev || done[cur]) return;
+  cnt++;
+  if (cnt >= (L.need||1)) complete(); else render();
+}
+
+/* Arena de entrenamiento: mismo motor, un esqueleto que no muere y sin oleadas. */
+const _saveRun = saveRun;
+saveRun = function(){ if (!training) _saveRun(); };
+const _startSurvivalRun = startSurvivalRun;
+startSurvivalRun = function(){ if (!training) return _startSurvivalRun();
+  surviveTime = 0; diffTier = 0; spawnTimer = 1e9; bossesSpawned = {};
+  finalBossSpawned = false; finalBossDefeated = false;
+  enemies = []; arrows = []; arcaneOrbs = []; playerSpells = []; fireZones = []; moonWaves = [];
+  embers = []; poisonClouds = []; shocks = []; orbs = []; humOrbs = []; floorPickups = []; skyBolts = [];
+  hazardZones = []; laserBeams = [];
+  altar = { x:480, y:312 };
+  winT = 0; P.bleed = 0; P.poison = 0; P.poisoned = false; P.stunT = 0;
+  const d = mkEnemy('skeleton', 700, 300, 0.4);
+  d.hp = d.maxHp = 9999; d.spawn = 0.4;
+  enemies.push(d);
+  banner = { text:'ENTRENAMIENTO · APRENDE A LUCHAR', t:0, dur:2.7 };
+  state = 'play'; setPaused(false);
+};
+
+/* Eventos reales del juego. */
+const _hitEnemies = hitEnemies;
+hitEnemies = function(a){
+  const r = _hitEnemies(a);
+  if (r) {
+    if (a.type === 'light') emit('hit');
+    else if (a.type === 'heavy') emit('heavy');
+    else if (a.type === 'riposte') emit('riposte');
+  }
+  return r;
+};
+const _hurtP = hurtP;
+hurtP = function(dmg, sx, sy, kb, unb, isP, att, status){
+  const wasParry = P.parryT > 0;
+  const r = _hurtP(dmg, sx, sy, kb, unb, isP, att, status);
+  if (wasParry && r && P.parryT === 0) emit('parry');
+  return r;
+};
+const _openShop = openShop;
+openShop = function(){
+  _openShop();
+  if (training && state === 'shop') emit('bonfire');
+};
+document.addEventListener('keydown', e => {
+  const L = LESSONS[cur];
+  if (training && L && L.ev === 'dirs' && state === 'play' && ['KeyW','KeyA','KeyS','KeyD'].includes(e.code) && !dirsSeen.has(e.code)) {
+    dirsSeen.add(e.code); emit('dirs');
+  }
+});
+function tick(dt){
+  if (!training || state !== 'play') return;
+  const L = LESSONS[cur];
+  if (!L) return;
+  if (L.ev === 'roll' && P.act && P.act.type === 'roll' && P.act !== lastAct) { lastAct = P.act; emit('roll'); }
+  if (L.ev === 'shield') {
+    if (P.blocking) shieldT += dt; else shieldT = 0;
+    if (shieldT >= .8) emit('shield');
+    else $t('tStatus').textContent = 'Mantenido ' + Math.min(shieldT, .8).toFixed(1) + ' / .8 s';
+  }
+  if (L.ev === 'devil' && P.devilTrigger) emit('devil');
+}
+const _update = update;
+update = function(dt){
+  if (training && state === 'play' && !paused) { surviveTime = 0; if (!P.dead) P.hp = P.maxHp; }
+  _update(dt);
+  tick(dt);
+};
+
+$t('tRetry').addEventListener('click', () => { newGame(); setLesson(cur); });
+$t('tSkip').addEventListener('click', () => { if (!done[cur]) done[cur] = true; setLesson(Math.min(cur+1, LESSONS.length-1)); });
+
+function startTraining(){
+  training = true; selectedChar = 'knight';
+  document.getElementById('title').classList.add('hidden');
+  document.getElementById('tut').classList.add('on');
+  newGame(); setLesson(0);
+}
+function stopTraining(){ training = false; document.getElementById('tut').classList.remove('on'); }
+document.getElementById('trainBtn').addEventListener('click', startTraining);
+document.addEventListener('click', e => {
+  if (e.target && (e.target.id === 'startBtn' || e.target.id === 'contBtn')) stopTraining();
+}, true);
+$t('tMenu').addEventListener('click', () => { location.href = location.pathname; });
+if (/[?&]train=1/.test(location.search)) startTraining();
+})();
+</script>
+
 </body>
 </html>

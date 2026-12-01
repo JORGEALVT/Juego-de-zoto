@@ -5,53 +5,153 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cenizas de Varden · Inicio</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="shortcut icon" href="favicon21.png" >
+<link rel="shortcut icon" href="" >
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
-html, body { min-height:100%; background:#050403; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body { 
+  min-height: 100%; 
+  /* CAMBIO: Fondo oscuro y opresivo, sin luces de colores */
+  background: #050202; 
+}
+
 body {
-  font-family:'Cinzel','Palatino Linotype',Georgia,serif; color:#cdbfa5;
-  background:radial-gradient(ellipse at top, rgba(14,8,5,.9), #000 75%);
-  min-height:100vh; display:flex; align-items:center; justify-content:center; padding:28px 16px;
+  font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif; 
+  color: #cdbfa5;
+  /* Overlay oscuro para que el fondo no sea plano */
+  background: radial-gradient(circle at center, #1a0505 0%, #000000 100%);
+  min-height: 100vh; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  padding: 28px 16px;
 }
+
 .panel {
-  width:min(980px,100%); text-align:center; padding:40px 36px;
-  border:2px solid #694e26; border-radius:8px;
-  background:linear-gradient(180deg, rgba(18,13,9,.97), rgba(10,7,5,.98));
-  box-shadow:0 0 0 2px #000, 0 0 60px rgba(255,110,30,.22), inset 0 0 40px rgba(0,0,0,.9);
+  width: min(980px, 100%); 
+  text-align: center; 
+  padding: 40px 36px;
+  /* Borde más grueso y color sangre seca */
+  border: 2px solid #4a0404; 
+  border-radius: 4px; /* Bordes menos redondeados para ser más agresivo */
+  background: linear-gradient(180deg, rgba(20, 5, 5, .98), rgba(5, 0, 0, .99));
+  box-shadow: 
+    0 0 0 2px #000, 
+    0 0 80px rgba(180, 0, 0, .35), /* Resplandor rojizo siniestro */
+    inset 0 0 50px rgba(0, 0, 0, 1);
 }
+
 h1 {
   font-size: clamp(30px, 5.5vw, 64px);
   letter-spacing: .16em;
   font-weight: 900;
   margin-bottom: .15em;
-  background: linear-gradient(90deg, rgba(255, 0, 0, 0.993), rgb(221, 2, 2), rgb(38, 0, 255), rgb(56, 74, 236));
+  /* CAMBIO: Título en Rojo Sangre con resplandor siniestro */
+  background: linear-gradient(180deg, #ff0000, #5a0000);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 15px rgba(123, 126, 123, 0.45));
+  filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.6));
 }
-.sub { font-family:Georgia,serif; font-size:15px; color:#a8987a; margin-bottom:2em; line-height:1.6; }
-.menu { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:1em; }
+
+.sub { 
+  font-family: Georgia, serif; 
+  font-size: 15px; 
+  color: #7a6a5a; /* Color más apagado y sucio */
+  margin-bottom: 2em; 
+  line-height: 1.6; 
+}
+
+.menu { 
+  display: grid; 
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); 
+  gap: 1em; 
+}
+
 .opt {
-  display:flex; flex-direction:column; justify-content:space-between; text-decoration:none;
-  padding:1.3em 1.2em; min-height:200px; text-align:left;
-  border:1px solid #ff0000; border-radius:8px;
-  background:linear-gradient(180deg, rgba(30,22,14,.95), rgba(14,10,7,.98));
-  transition:all .18s;
+  display: flex; 
+  flex-direction: column; 
+  justify-content: space-between; 
+  text-decoration: none;
+  padding: 1.3em 1.2em; 
+  min-height: 200px; 
+  text-align: left;
+  /* Borde rojo sangre */
+  border: 1px solid #600000; 
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(15, 5, 5, .95), rgba(5, 0, 0, .98));
+  transition: all .18s;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.8);
 }
-.opt:hover { transform:translateY(-4px); border-color:#06cfdd; box-shadow:0 6px 24px rgba(255,150,40,.35); }
-.opt.main { border-color:#2d00f5; box-shadow:inset 0 0 22px rgba(255,180,40,.12); }
-.opt.main:hover { border-color:#00f7ffd8; box-shadow:0 6px 28px rgba(255,215,70,.45); }
-.tag { font-size:10px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#8be9ff; margin-bottom:.4em; }
-.opt.main .tag { color:#ffe066; }
-.ttl { font-size:18px; font-weight:900; color:#e0a00b; margin-bottom:.5em; letter-spacing:.06em; }
-.desc { font-family:Georgia,serif; font-size:13px; color:#bfb095; line-height:1.5; margin-bottom:1em; }
+
+.opt:hover { 
+  transform: translateY(-4px); 
+  /* Al pasar el ratón, el borde brilla como una espada enfurecida */
+  border-color: #ff0000; 
+  box-shadow: 0 6px 24px rgba(255, 0, 0, .4); 
+}
+
+.opt.main { 
+  /* Opción principal: Borde dorado oscuro */
+  border-color: #5a4810; 
+  box-shadow: inset 0 0 22px rgba(180, 100, 0, .15); 
+}
+
+.opt.main:hover { 
+  border-color: #ffaa00; 
+  box-shadow: 0 6px 28px rgba(255, 100, 0, .35); 
+}
+
+.tag { 
+  font-size: 10px; 
+  letter-spacing: .14em; 
+  text-transform: uppercase; 
+  font-weight: 700; 
+  /* Color "Veneno" o "Siniestro" */
+  color: #a68a8a; 
+  margin-bottom: .4em; 
+}
+
+.opt.main .tag { 
+  color: #b8860b; /* Oro viejo */
+}
+
+.ttl { 
+  font-size: 18px; 
+  font-weight: 900; 
+  color: #d4af37; /* Oro metálico */
+  margin-bottom: .5em; 
+  letter-spacing: .06em; 
+}
+
+.desc { 
+  font-family: Georgia, serif; 
+  font-size: 13px; 
+  color: #8c7a6d; /* Marrón grisáceo */
+  line-height: 1.5; 
+  margin-bottom: 1em; 
+}
+
 .go {
-  font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#e6be5a;
-  border:1px solid #755c32; border-radius:6px; padding:.55em .8em; text-align:center;
-  background:linear-gradient(#2e2419,#17120d);
+  font-size: 11px; 
+  font-weight: 700; 
+  letter-spacing: .14em; 
+  text-transform: uppercase; 
+  color: #5a0000; /* Texto del botón rojo oscuro */
+  border: 1px solid #3a0000; 
+  border-radius: 4px; 
+  padding: .55em .8em; 
+  text-align: center;
+  /* Fondo del botón casi negro */
+  background: linear-gradient(#1a0505, #050000);
+  cursor: pointer;
 }
-.opt:hover .go { color:#fff; border-color:#ff8a2b; }
+
+.go:hover {
+  background: linear-gradient(#3a0000, #0a0000);
+  border-color: #ff0000;
+  color: #ffcccc;
+}
+.opt:hover .go { color:#c3d80b; border-color:#fc0000; }
 .foot { margin-top:2em; font-size:11px; letter-spacing:.14em; color:#6d5d43; text-transform:uppercase; }
 </style>
 </head>

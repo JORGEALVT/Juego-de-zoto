@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cenizas de Varden · Inicio</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="shortcut icon" href="favicon21.png" >
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body { min-height:100%; background:#050403; }
@@ -20,24 +21,30 @@ body {
   box-shadow:0 0 0 2px #000, 0 0 60px rgba(255,110,30,.22), inset 0 0 40px rgba(0,0,0,.9);
 }
 h1 {
-  font-size:clamp(30px,5.5vw,64px); letter-spacing:.16em; color:#e6be5a; font-weight:900;
-  text-shadow:0 0 22px rgba(255,138,43,.55), 0 3px 0 #2a1a08; margin-bottom:.15em;
+  font-size: clamp(30px, 5.5vw, 64px);
+  letter-spacing: .16em;
+  font-weight: 900;
+  margin-bottom: .15em;
+  background: linear-gradient(90deg, rgba(255, 0, 0, 0.993), rgb(221, 2, 2), rgb(38, 0, 255), rgb(56, 74, 236));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 15px rgba(123, 126, 123, 0.45));
 }
 .sub { font-family:Georgia,serif; font-size:15px; color:#a8987a; margin-bottom:2em; line-height:1.6; }
 .menu { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:1em; }
 .opt {
   display:flex; flex-direction:column; justify-content:space-between; text-decoration:none;
   padding:1.3em 1.2em; min-height:200px; text-align:left;
-  border:1px solid #5e4725; border-radius:8px;
+  border:1px solid #ff0000; border-radius:8px;
   background:linear-gradient(180deg, rgba(30,22,14,.95), rgba(14,10,7,.98));
   transition:all .18s;
 }
-.opt:hover { transform:translateY(-4px); border-color:#ffae42; box-shadow:0 6px 24px rgba(255,150,40,.35); }
-.opt.main { border-color:#d9a036; box-shadow:inset 0 0 22px rgba(255,180,40,.12); }
-.opt.main:hover { border-color:#ffe066; box-shadow:0 6px 28px rgba(255,215,70,.45); }
+.opt:hover { transform:translateY(-4px); border-color:#06cfdd; box-shadow:0 6px 24px rgba(255,150,40,.35); }
+.opt.main { border-color:#2d00f5; box-shadow:inset 0 0 22px rgba(255,180,40,.12); }
+.opt.main:hover { border-color:#00f7ffd8; box-shadow:0 6px 28px rgba(255,215,70,.45); }
 .tag { font-size:10px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#8be9ff; margin-bottom:.4em; }
 .opt.main .tag { color:#ffe066; }
-.ttl { font-size:18px; font-weight:900; color:#f2d388; margin-bottom:.5em; letter-spacing:.06em; }
+.ttl { font-size:18px; font-weight:900; color:#e0a00b; margin-bottom:.5em; letter-spacing:.06em; }
 .desc { font-family:Georgia,serif; font-size:13px; color:#bfb095; line-height:1.5; margin-bottom:1em; }
 .go {
   font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#e6be5a;
@@ -67,7 +74,7 @@ h1 {
       <div>
         <div class="tag">CENIZAS DE VARDEN 3D</div>
         <div class="ttl">Pipsas</div>
-        <div class="desc">TAL</div>
+        <div class="desc">Combate táctico <b>Punch Out</b></div>
       </div>
       <div class="go">Lucha HASTA la MUERTE </div>
     </a>

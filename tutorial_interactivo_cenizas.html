@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrenamiento · Cenizas de Varden</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { min-height:100%; background:#050403; }
+body {
+  font-family:'Cinzel','Palatino Linotype',Georgia,serif; color:#cdbfa5; user-select:none;
+  background:radial-gradient(ellipse at top, rgba(14,8,5,.9), #000 75%);
+  padding:24px 16px 40px;
+}
+h1 {
+  text-align:center; font-size:clamp(24px,4vw,42px); letter-spacing:.16em; color:#e6be5a; font-weight:900;
+  text-shadow:0 0 22px rgba(255,138,43,.55), 0 3px 0 #2a1a08; margin-bottom:18px;
+}
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:18px; max-width:1320px; margin:0 auto; }
+@media (max-width:980px) { .layout { grid-template-columns:1fr; } }
+
+.arena {
+  border:2px solid #694e26; border-radius:8px; overflow:hidden; background:#000;
+  box-shadow:0 0 0 2px #000, 0 0 60px rgba(255,110,30,.22);
+}
+canvas { width:100%; height:auto; display:block; cursor:crosshair; }
+
+.panel {
+  border:2px solid #694e26; border-radius:8px; padding:20px 22px;
+  background:linear-gradient(180deg, rgba(18,13,9,.97), rgba(10,7,5,.98));
+  box-shadow:0 0 0 2px #000, 0 0 40px rgba(255,110,30,.16), inset 0 0 30px rgba(0,0,0,.9);
+}
+.count { font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#8be9ff; font-weight:700; }
+h2 { font-size:22px; letter-spacing:.12em; color:#e6be5a; margin:.35em 0 .5em; }
+p { font-family:Georgia,serif; font-size:14px; line-height:1.6; color:#a8987a; margin-bottom:.7em; }
+b { color:#e8c36a; }
+.status {
+  min-height:2.2em; font-size:13px; font-family:Georgia,serif; color:#d9b45a;
+  background:rgba(0,0,0,.48); border:1px solid #3a2d1a; border-radius:6px; padding:.55em .8em; margin:.6em 0 .9em;
+}
+.status.ok { color:#9eff9e; border-color:#2e5a2e; }
+.btns { display:flex; gap:.6em; flex-wrap:wrap; margin-bottom:1em; }
+button {
+  font-family:inherit; font-weight:700; letter-spacing:.13em; text-transform:uppercase; cursor:pointer;
+  background:linear-gradient(#2e2419,#17120d); color:#e6be5a; border:1px solid #755c32;
+  padding:.55em 1em; font-size:12px; border-radius:6px; box-shadow:0 0 0 1px #000; transition:all .18s;
+}
+button:hover:not(:disabled) { color:#fff; border-color:#ff8a2b; box-shadow:0 0 16px rgba(255,120,30,.55), 0 0 0 1px #000; }
+button:disabled { opacity:.35; cursor:not-allowed; }
+button.alt { border-color:#8a72a8; color:#d8b8ff; }
+
+h3 { font-size:12px; letter-spacing:.12em; color:#f5d78c; text-transform:uppercase; margin:.6em 0 .4em; }
+ol.prog { list-style:none; padding:0; }
+ol.prog li {
+  font-size:13px; color:#6d5d43; padding:.35em .6em; border:1px solid #2a2014; border-radius:5px;
+  margin-bottom:.3em; font-family:Georgia,serif; display:flex; justify-content:space-between;
+}
+ol.prog li.done { color:#9eff9e; border-color:#2e5a2e; }
+ol.prog li.current { color:#ffe066; border-color:#ff9d3b; background:rgba(64,36,14,.4); }
+.legend { font-family:Georgia,serif; font-size:12px; color:#8d7d63; line-height:1.7; margin-top:.8em; }
+.legend kbd {
+  font-family:inherit; font-weight:700; color:#e8c36a; border:1px solid #755c32; background:#17120d;
+  border-radius:4px; padding:0 .35em; box-shadow:0 2px 0 #000;
+}
+</style>
+</head>
+<body>
+<h1>ENTRENAMIENTO · CENIZAS DE VARDEN</h1>
+
+<div class="layout">
+  <div class="arena">
+    <canvas id="c" width="960" height="600"></canvas>
+  </div>
+
+  <aside class="panel">
+    <div class="count" id="count">Lección 1 / 10</div>
+    <h2 id="lTitle">Moverse</h2>
+    <p id="lText"></p>
+    <div class="status" id="lStatus"></div>
+    <div class="btns">
+      <button id="nextBtn" disabled>Siguiente lección</button>
+      <button id="resetBtn" class="alt">Repetir</button>
+    </div>
+    <h3>Progreso</h3>
+    <ol class="prog" id="progress"></ol>
+    <div class="legend">
+      <b>WASD</b> moverse · <kbd>Espacio</kbd> rodar · <kbd>Clic izq.</kbd> ligero · <kbd>Clic der.</kbd> pesado ·
+      <kbd>Shift</kbd> escudo · <kbd>F</kbd> desvío · <kbd>B</kbd> Forma Demoníaca · <kbd>E</kbd> hoguera
+    </div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 960, H = 600;
+const A = { x1:40, y1:50, x2:920, y2:560 };
+const BONFIRE = { x:150, y:500 };
+const PILLAR = { x:520, y:170, r:26 };
+
+/* ---------- Lecciones ---------- */
+const LESSONS = [
+  { t:'Moverse', x:'Usa <b>W, A, S y D</b> para recorrer la arena. Pulsa las cuatro direcciones.', ev:'dirs' },
+  { t:'Rodar', x:'Pulsa <b>Espacio</b> mientras te mueves para rodar. Durante la voltereta eres invulnerable un instante.', ev:'roll' },
+  { t:'Ataque ligero', x:'Acércate al <b>Maniquí</b> (el enemigo de prueba) y pulsa <b>clic izquierdo</b> tres veces. Mantenlo pulsado para encadenar tajos.', ev:'hit', need:3 },
+  { t:'Ataque pesado', x:'El <b>clic derecho</b> lanza un golpe lento y potente. Úsalo para romper la postura del enemigo.', ev:'heavy' },
+  { t:'Escudo', x:'Mantén <b>Shift</b> un segundo para levantar el escudo. Bloquea lo que llega de frente. Gasta aguante.', ev:'shield' },
+  { t:'Desvío', x:'Cuando el Maniquí se prepare (anillo rojo que se cierra), pulsa <b>F</b> justo antes del golpe. Consigue <b>2 desvíos</b>.', ev:'parry', need:2 },
+  { t:'Réplica', x:'Tras un desvío aparece un <b>punto dorado</b> sobre el enemigo. Acércate y pulsa <b>clic izquierdo</b> para el contraataque crítico.', ev:'riposte' },
+  { t:'Furia Demoníaca', x:'Cada golpe llena la barra azul. Golpea hasta llegar al <b>75 %</b> y pulsa <b>B</b> para entrar en la Forma Demoníaca.', ev:'devil' },
+  { t:'La Hoguera', x:'Acércate a la hoguera de la izquierda y pulsa <b>E</b> para descansar y recuperar toda tu vida.', ev:'bonfire' },
+  { t:'Graduado', x:'Has completado el entrenamiento. Ahora conoces lo básico para sobrevivir cinco minutos en la arena. Pulsa <b>Repetir</b> para practicar otra vez.', ev:null }
+];
+const TITLES = LESSONS.map(l => l.t);
+
+let cur = 0, cnt = 0, sub = new Set(), done = LESSONS.map(() => false);
+let shieldT = 0, shielding = false;
+
+/* ---------- Estado ---------- */
+const keys = {}, mouse = { x:480, y:300 };
+const P = { x:300, y:300, r:14, hp:100, atkCD:0, rollT:0, rollDx:1, rollDy:0, face:0, angle:0, iframe:0, parryT:0, flash:0, dev:0 };
+const D = { x:640, y:300, r:20, hp:100, state:'idle', t:0, cd:2.2, stagger:0, riposte:0, flash:0 };
+let gauge = 0;
+let texts = [];
+
+function ftext(x,y,str,c='#fff',s=15){ texts.push({x,y,str,c,s,life:1.0}); }
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+
+/* ---------- Lecciones: lógica ---------- */
+function emit(ev) {
+  const L = LESSONS[cur];
+  if (!L || L.ev !== ev || done[cur]) return;
+  cnt++;
+  if (cnt >= (L.need || 1)) complete();
+  else render();
+}
+function complete() {
+  if (done[cur]) return;
+  done[cur] = true;
+  ftext(W/2, 120, '¡Bien hecho!', '#9eff9e', 22);
+  render();
+}
+function setLesson(i) {
+  cur = i; cnt = 0; sub.clear(); shieldT = 0;
+  const L = LESSONS[i];
+  if (L.ev === 'devil') gauge = 0;
+  if (L.ev === 'riposte') { D.riposte = 60; D.stagger = 0; }
+  if (L.ev === null) done[i] = true;
+  render();
+}
+function nextLesson() {
+  if (cur < LESSONS.length - 1) setLesson(cur + 1);
+  else { done = LESSONS.map(() => false); setLesson(0); }
+}
+
+function statusText() {
+  const L = LESSONS[cur];
+  if (done[cur]) return { t:'Completado', ok:true };
+  if (L.ev === 'dirs') return { t:`Direcciones: ${sub.size}/4` };
+  if (L.ev === 'shield') return { t:`Escudo: ${Math.min(1,shieldT).toFixed(1)}s / 1.0s` };
+  if (L.ev === 'devil') return { t:`Furia: ${Math.floor(gauge)}% / 75%` };
+  if (L.ev === 'parry') return { t:`Desvíos: ${cnt}/${L.need}` };
+  if (L.ev === 'hit') return { t:`Golpes: ${cnt}/${L.need}` };
+  if (L.ev === null) return { t:'Entrenamiento terminado', ok:true };
+  return { t:'Esperando acción…' };
+}
+
+function render() {
+  const L = LESSONS[cur];
+  document.getElementById('count').textContent = `Lección ${cur+1} / ${LESSONS.length}`;
+  document.getElementById('lTitle').textContent = L.t;
+  document.getElementById('lText').innerHTML = L.x;
+  const s = statusText();
+  const el = document.getElementById('lStatus');
+  el.textContent = s.t; el.className = 'status' + (s.ok ? ' ok' : '');
+  const nb = document.getElementById('nextBtn');
+  nb.disabled = !done[cur];
+  nb.textContent = cur === LESSONS.length - 1 ? 'Empezar de nuevo' : 'Siguiente lección';
+  const ol = document.getElementById('progress');
+  ol.innerHTML = '';
+  TITLES.forEach((t,i) => {
+    const li = document.createElement('li');
+    li.className = done[i] ? 'done' : (i === cur ? 'current' : '');
+    li.innerHTML = `<span>${i+1}. ${t}</span><span>${done[i] ? '✓' : (i === cur ? '▸' : '')}</span>`;
+    ol.appendChild(li);
+  });
+}
+
+/* ---------- Entrada ---------- */
+addEventListener('keydown', e => {
+  if (['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  const L = LESSONS[cur];
+  if (e.code === 'Space') {
+    if (P.rollT <= 0) {
+      const ix = (keys.KeyD?1:0)-(keys.KeyA?1:0), iy = (keys.KeyS?1:0)-(keys.KeyW?1:0);
+      let dx = ix, dy = iy;
+      if (!ix && !iy) { dx = Math.cos(P.face); dy = Math.sin(P.face); }
+      const l = Math.hypot(dx,dy) || 1;
+      P.rollDx = dx/l; P.rollDy = dy/l; P.rollT = 0.28; P.iframe = 0.28;
+      emit('roll');
+    }
+  }
+  if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code) && L.ev === 'dirs' && !done[cur]) {
+    sub.add(e.code);
+    if (sub.size === 4) complete(); else render();
+  }
+  if (e.code === 'KeyF') P.parryT = 0.3;
+  if (e.code === 'KeyB') {
+    if (gauge >= 75 && P.dev <= 0) {
+      P.dev = 6; ftext(P.x, P.y-34, '¡FORMA DEMONÍACA!', '#38bdf8', 16);
+      emit('devil');
+    } else if (gauge < 75) ftext(P.x, P.y-30, `Furia insuficiente (${Math.floor(gauge)}%)`, '#60a5fa', 13);
+  }
+  if (e.code === 'KeyE') {
+    if (dist(P, BONFIRE) < 90) {
+      P.hp = 100; ftext(P.x, P.y-30, 'Descansas en la hoguera', '#ffe066', 14);
+      emit('bonfire');
+    } else ftext(P.x, P.y-30, 'Acércate a la hoguera', '#a8987a', 13);
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  mouse.x = (e.clientX-r.left)*W/r.width; mouse.y = (e.clientY-r.top)*H/r.height;
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  const r = cv.getBoundingClientRect();
+  mouse.x = (e.clientX-r.left)*W/r.width; mouse.y = (e.clientY-r.top)*H/r.height;
+  if (e.button === 0) attack(false);
+  if (e.button === 2) attack(true);
+});
+
+/* ---------- Combate ---------- */
+function attack(heavy) {
+  if (P.atkCD > 0) return;
+  const d = dist(P, D);
+  if (!heavy && D.riposte > 0 && d < D.r + P.r + 110) {
+    D.riposte = 0; D.stagger = 0; D.hp -= 45; D.flash = 0.15;
+    ftext(D.x, D.y-D.r-18, '¡RÉPLICA CRÍTICA! -45', '#ffd04d', 19);
+    P.atkCD = 0.3;
+    emit('riposte');
+    return;
+  }
+  if (d > D.r + P.r + 48) { ftext(P.x, P.y-30, 'Acércate al Maniquí', '#a8987a', 13); return; }
+  P.atkCD = heavy ? 0.7 : 0.3;
+  const dmg = heavy ? 45 : 20;
+  D.hp -= dmg; D.flash = 0.1;
+  if (D.stagger <= 0 && heavy) D.stagger = 0.6;
+  gauge = Math.min(100, gauge + 25);
+  ftext(D.x + (Math.random()*16-8), D.y-D.r-6, `-${dmg}`, heavy ? '#ffcf70' : '#fff', heavy ? 20 : 15);
+  if (D.hp <= 0) { D.hp = 100; ftext(D.x, D.y-D.r-30, 'El Maniquí se reinicia', '#a8987a', 13); }
+  emit(heavy ? 'heavy' : 'hit');
+}
+
+function strike() {
+  D.state = 'idle'; D.cd = 2.6;
+  if (P.parryT > 0) {
+    P.parryT = 0; D.stagger = 1.2; D.riposte = 3;
+    ftext(P.x, P.y-30, '¡DESVÍO PERFECTO!', '#ffe066', 17);
+    emit('parry');
+  } else if (shielding) {
+    ftext(P.x, P.y-26, 'BLOQUEADO', '#9fc4ff', 13);
+  } else if (P.iframe <= 0) {
+    P.hp -= 10; P.flash = 0.2;
+    ftext(P.x, P.y-24, '-10', '#ff6a6a', 16);
+    if (P.hp <= 0) { P.hp = 100; ftext(P.x, P.y-40, 'Caíste · reiniciado', '#ff6a6a', 13); }
+  } else {
+    ftext(P.x, P.y-26, 'ESQUIVADO', '#8be9ff', 13);
+  }
+}
+
+/* ---------- Actualización ---------- */
+function update(dt) {
+  P.atkCD -= dt; P.iframe -= dt; P.parryT -= dt; P.flash -= dt; P.rollT -= dt; D.flash -= dt;
+  if (P.dev > 0) { P.dev -= dt; gauge = Math.max(0, gauge - 8*dt); }
+
+  const ix = (keys.KeyD?1:0)-(keys.KeyA?1:0), iy = (keys.KeyS?1:0)-(keys.KeyW?1:0);
+  const sp = (P.dev > 0 ? 1.25 : 1) * 210;
+  let mx = 0, my = 0;
+  if (P.rollT > 0) { mx = P.rollDx*330; my = P.rollDy*330; }
+  else if (ix || iy) {
+    const l = Math.hypot(ix,iy); mx = ix/l*sp; my = iy/l*sp;
+    P.face = Math.atan2(my, mx);
+  }
+  P.x = clamp(P.x + mx*dt, A.x1+P.r, A.x2-P.r);
+  P.y = clamp(P.y + my*dt, A.y1+P.r, A.y2-P.r);
+  P.angle = Math.atan2(mouse.y-P.y, mouse.x-P.x);
+
+  shielding = !!(keys.ShiftLeft || keys.ShiftRight);
+  if (shielding) {
+    shieldT += dt;
+    if (LESSONS[cur].ev === 'shield' && shieldT >= 1) complete();
+  }
+
+  if (D.hp <= 0) D.hp = 100;
+  if (D.riposte > 0) D.riposte -= dt;
+  if (D.stagger > 0) D.stagger -= dt;
+  else if (D.state === 'idle') { D.cd -= dt; if (D.cd <= 0) { D.state = 'wind'; D.t = 0; } }
+  else if (D.state === 'wind') { D.t += dt; if (D.t >= 1.0) strike(); }
+
+  for (const t of texts) { t.life -= dt; t.y -= 40*dt; }
+  texts = texts.filter(t => t.life > 0);
+  if (LESSONS[cur].ev === 'devil' || LESSONS[cur].ev === 'shield') render();
+}
+
+/* ---------- Dibujo ---------- */
+function drawFloor() {
+  ctx.fillStyle = '#0b0908'; ctx.fillRect(0,0,W,H);
+  for (let y = A.y1; y < A.y2; y += 48) {
+    for (let x = A.x1; x < A.x2; x += 48) {
+      const v = ((x*7 + y*13) % 9) - 4;
+      ctx.fillStyle = `rgb(${24+v},${20+v},${16+v})`;
+      ctx.fillRect(x, y, Math.min(48, A.x2-x), Math.min(48, A.y2-y));
+      ctx.strokeStyle = 'rgba(0,0,0,.78)'; ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, 46, 46);
+    }
+  }
+  ctx.strokeStyle = '#694e26'; ctx.lineWidth = 3.5;
+  ctx.strokeRect(A.x1, A.y1, A.x2-A.x1, A.y2-A.y1);
+  ctx.strokeStyle = '#1c140b'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(A.x1+3, A.y1+3, A.x2-A.x1-6, A.y2-A.y1-6);
+}
+
+function drawPillar() {
+  const { x, y, r } = PILLAR;
+  ctx.fillStyle = 'rgba(0,0,0,.62)';
+  ctx.beginPath(); ctx.ellipse(x+10, y+12, r+8, r*.85, .2, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(x-9, y-9, 3, x, y, r);
+  g.addColorStop(0, '#6e6559'); g.addColorStop(.65, '#3b352e'); g.addColorStop(1, '#1a1714');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#0a0806'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function drawBonfire() {
+  const pulse = 1 + .08*Math.sin(performance.now()/200);
+  const g = ctx.createRadialGradient(BONFIRE.x, BONFIRE.y, 5, BONFIRE.x, BONFIRE.y, 74*pulse);
+  g.addColorStop(0, 'rgba(255,155,40,.92)'); g.addColorStop(.5, 'rgba(255,80,15,.30)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(BONFIRE.x, BONFIRE.y, 74*pulse, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2d241b'; ctx.beginPath(); ctx.arc(BONFIRE.x, BONFIRE.y+4, 18, 0, 7); ctx.fill();
+  ctx.fillStyle = '#120e0b'; ctx.beginPath(); ctx.arc(BONFIRE.x, BONFIRE.y+4, 13, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#6e737b'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(BONFIRE.x-3, BONFIRE.y+6); ctx.lineTo(BONFIRE.x+6, BONFIRE.y-20); ctx.stroke();
+  ctx.strokeStyle = '#a3823e'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(BONFIRE.x-1, BONFIRE.y-13); ctx.lineTo(BONFIRE.x+10, BONFIRE.y-10); ctx.stroke();
+  if (LESSONS[cur].ev === 'bonfire' && !done[cur]) {
+    ctx.fillStyle = '#e8c36a'; ctx.font = 'bold 13px Cinzel, Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('[E] Descansar', BONFIRE.x, BONFIRE.y-34);
+  }
+}
+
+function drawDummy() {
+  const f = D.flash > 0;
+  if (D.state === 'wind') {
+    const p = clamp(D.t/1.0, 0, 1);
+    ctx.strokeStyle = `rgba(255,${Math.floor(200*(1-p))},40,.95)`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(D.x, D.y, D.r+12, -Math.PI/2, -Math.PI/2 + p*Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,60,60,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(D.x, D.y, D.r+12, 0, 7); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.ellipse(D.x, D.y+D.r*.65, D.r*1.05, D.r*.5, 0, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(D.x-6, D.y-6, 3, D.x, D.y, D.r);
+  g.addColorStop(0, f ? '#fff' : '#807870'); g.addColorStop(.6, '#3a3530'); g.addColorStop(1, '#141210');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(D.x, D.y, D.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#b88c3a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#ffb84d'; ctx.fillRect(D.x+8, D.y-6, 4, 4); ctx.fillRect(D.x+8, D.y+2, 4, 4);
+  const ang = Math.atan2(P.y-D.y, P.x-D.x);
+  ctx.save(); ctx.translate(D.x, D.y); ctx.rotate(D.state === 'wind' ? ang : ang+0.6);
+  ctx.fillStyle = '#d8a24a'; ctx.fillRect(14, -2, 36, 4); ctx.restore();
+
+  const bw = 80, bx = D.x-bw/2, by = D.y-D.r-18;
+  ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.fillRect(bx-1, by-1, bw+2, 7);
+  ctx.fillStyle = '#a81c1c'; ctx.fillRect(bx, by, bw*(D.hp/100), 5);
+
+  if (D.riposte > 0) {
+    const pulse = 1 + .16*Math.sin(performance.now()/90);
+    ctx.fillStyle = '#ffd64d'; ctx.beginPath(); ctx.arc(D.x, D.y-D.r-34, 6*pulse, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+function drawPlayer() {
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.ellipse(P.x, P.y+P.r*.65, P.r*1.05, P.r*.5, 0, 0, 7); ctx.fill();
+  if (P.dev > 0) {
+    const pulse = 1 + .12*Math.sin(performance.now()/60);
+    const g = ctx.createRadialGradient(P.x, P.y, 4, P.x, P.y, 38*pulse);
+    g.addColorStop(0, 'rgba(186,230,253,.65)'); g.addColorStop(.5, 'rgba(56,189,248,.35)'); g.addColorStop(1, 'rgba(29,78,216,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x, P.y, 38*pulse, 0, 7); ctx.fill();
+  }
+  if (P.iframe > 0 && Math.floor(performance.now()/60) % 2) ctx.globalAlpha = .45;
+  ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.angle);
+  ctx.fillStyle = P.dev > 0 ? '#0c2d5e' : (P.flash > 0 ? '#fff' : '#78141b');
+  ctx.beginPath(); ctx.moveTo(-4,-11); ctx.quadraticCurveTo(-18,0,-4,11); ctx.fill();
+  if (shielding) {
+    ctx.fillStyle = '#8a95a5'; ctx.strokeStyle = '#b89448'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(13, 0, 4, 10, 0, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = '#c4cad4'; ctx.fillRect(11, -2, 30, 4);
+  ctx.fillStyle = '#4a3518'; ctx.fillRect(8, -6, 3, 12);
+  const g = ctx.createRadialGradient(-3,-3,2,0,0,P.r);
+  g.addColorStop(0, P.dev > 0 ? '#38bdf8' : '#c5ccd6'); g.addColorStop(1, '#343a44');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,P.r,0,7); ctx.fill();
+  ctx.strokeStyle = P.dev > 0 ? '#7dd3fc' : '#0d0c0a'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#9aa2ae'; ctx.beginPath(); ctx.arc(2,0,6.5,0,7); ctx.fill();
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  if (P.parryT > 0) {
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(P.x, P.y, P.r+10, 0, 7); ctx.stroke();
+  }
+  const bw = 40;
+  ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.fillRect(P.x-bw/2-1, P.y-P.r-14, bw+2, 6);
+  ctx.fillStyle = '#b82525'; ctx.fillRect(P.x-bw/2, P.y-P.r-13, bw*(P.hp/100), 4);
+}
+
+function draw() {
+  drawFloor();
+  drawBonfire();
+  drawPillar();
+  drawDummy();
+  drawPlayer();
+  ctx.textAlign = 'center';
+  for (const t of texts) {
+    ctx.globalAlpha = Math.min(1, t.life*2);
+    ctx.font = `bold ${t.s}px Georgia, serif`;
+    ctx.fillStyle = '#000'; ctx.fillText(t.str, t.x+1, t.y+1);
+    ctx.fillStyle = t.c; ctx.fillText(t.str, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+  const vig = ctx.createRadialGradient(W/2, H/2, 200, W/2, H/2, 560);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.6)');
+  ctx.fillStyle = vig; ctx.fillRect(0,0,W,H);
+}
+
+/* ---------- Bucle ---------- */
+document.getElementById('nextBtn').onclick = nextLesson;
+document.getElementById('resetBtn').onclick = () => setLesson(cur);
+setLesson(0);
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

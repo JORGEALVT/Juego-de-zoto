@@ -144,7 +144,6 @@ button.hum-btn:hover:not(:disabled) { border-color:#d8b8ff; color:#fff; box-shad
       <div class="char-grid" id="charGrid"></div>
       <div class="title-actions">
         <button id="startBtn">Encender la Primera Llama</button>
-        <button id="trainBtn">Entrenamiento</button>
         <button id="contBtn" class="hum-btn" style="display:none;">Continuar Partida</button>
         <button id="toggleKeysBtn">Ver Controles</button>
       </div>
@@ -4515,6 +4514,11 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
+<!-- ===================== ENTRENAMIENTO (capa añadida) =====================
+     Todo lo de la capa está al final del archivo. No cambia el combate:
+     envuelve funciones globales (hitEnemies, hurtP, openShop, update...)
+     para detectar lo que hace el jugador. Los estilos del panel están justo debajo.
+     Textos de lecciones: array LESSONS. Arena de práctica: startSurvivalRun. -->
 <style>
 #tut{display:none;position:fixed;top:12px;right:12px;width:270px;z-index:20;padding:12px 14px;border:2px solid #694e26;border-radius:8px;background:linear-gradient(180deg,rgba(18,13,9,.95),rgba(10,7,5,.97));box-shadow:0 0 0 2px #000,0 0 36px rgba(255,110,30,.22);color:#a8987a;font-family:Georgia,serif;font-size:13px;line-height:1.45}
 #tut h2{font-family:Cinzel,Georgia,serif;color:#e6be5a;font-size:16px;margin-bottom:6px;text-shadow:0 0 18px rgba(255,138,43,.55),0 2px 0 #2a1a08}
@@ -4530,6 +4534,7 @@ requestAnimationFrame(loop);
 #tut.on{display:block}
 @media (max-width:700px){#tut{top:auto;bottom:8px;left:8px;right:8px;width:auto}}
 </style>
+<!-- Panel de lecciones (solo visible en el entrenamiento). Ids usados por el script: tLesson, tText, tStatus, tProg, tSkip, tRetry, tMenu. -->
 <div id="tut">
   <h2 id="tLesson"></h2>
   <div id="tText"></div>
@@ -4540,6 +4545,10 @@ requestAnimationFrame(loop);
 <script>
 /* Capa de entrenamiento: envuelve el motor real del juego sin duplicar su render ni su combate. */
 (function(){
+// Lecciones en orden. Campos: t=título, d=texto (HTML), ev=evento que la completa,
+// need=cuántas veces hay que cumplirlo (por defecto 1). ev:null = pantalla final.
+// Eventos: dirs (WASD), roll (Espacio), hit (clic izq. acertando), heavy (clic der.),
+// shield (Shift 0.8 s), parry (F, 2 veces), riposte (réplica), devil (B), bonfire (E en altar).
 const LESSONS = [
   { t:'Moverse', d:'Usa <span class="k">W A S D</span> para moverte por la arena. Pulsa las cuatro teclas.', ev:'dirs', need:4 },
   { t:'Rodar', d:'Pulsa <span class="k">Espacio</span> para rodar. Durante el giro eres invulnerable un instante.', ev:'roll' },
@@ -4552,9 +4561,12 @@ const LESSONS = [
   { t:'La Hoguera', d:'Acércate al altar de la hoguera y pulsa <span class="k">E</span>. Al cerrarla, el entrenamiento termina.', ev:'bonfire' },
   { t:'Graduado', d:'Has completado el entrenamiento. Pulsa <span class="k">Repetir</span> para practicar de nuevo.', ev:null }
 ];
+// training: true solo cuando se juega el entrenamiento. Si es false, todo lo demás se comporta como el juego normal.
+// cur: índice de la lección actual. cnt: progreso dentro de ella. shieldT: segundos con Shift. done[i]: lección i completada.
 let training = false, cur = 0, cnt = 0, shieldT = 0, done = [], dirsSeen = new Set(), lastAct = null;
 const $t = id => document.getElementById(id);
 
+// Actualiza el panel (título, texto, progreso y lista). Solo es visual.
 function render(){
   const L = LESSONS[cur];
   $t('tLesson').textContent = (cur+1) + '. ' + L.t;
@@ -4567,6 +4579,7 @@ function render(){
   $t('tProg').innerHTML = LESSONS.map((x,i) => '<li class="' + (done[i] ? 'ok' : i===cur ? 'on' : '') + '">' + x.t + '</li>').join('');
   $t('tSkip').disabled = L.ev === null;
 }
+// Cambia a la lección i y reinicia su contador. Caso especial: 'devil' pone la furia al 100%.
 function setLesson(i){
   cur = i; cnt = 0; shieldT = 0; dirsSeen.clear(); lastAct = P.act || null;
   const L = LESSONS[i];
@@ -4574,10 +4587,12 @@ function setLesson(i){
   if (L.ev === null) done[i] = true;
   render();
 }
+// Marca la lección actual como hecha y pasa a la siguiente.
 function complete(){
   done[cur] = true; snd('kindle');
   if (cur < LESSONS.length-1) setLesson(cur+1); else render();
 }
+// Lo llaman los ganchos de combate. Cuenta el evento solo si coincide con la lección actual.
 function emit(ev){
   const L = LESSONS[cur];
   if (!training || !L || L.ev !== ev || done[cur]) return;
@@ -4586,8 +4601,11 @@ function emit(ev){
 }
 
 /* Arena de entrenamiento: mismo motor, un esqueleto que no muere y sin oleadas. */
+// Durante el entrenamiento no se guarda partida (no se pisa tu save real).
 const _saveRun = saveRun;
 saveRun = function(){ if (!training) _saveRun(); };
+// Si el entrenamiento está activo, crea la arena de práctica (un esqueleto de 9999 PV, sin oleadas).
+// Si no, llama al inicio normal del juego.
 const _startSurvivalRun = startSurvivalRun;
 startSurvivalRun = function(){ if (!training) return _startSurvivalRun();
   surviveTime = 0; diffTier = 0; spawnTimer = 1e9; bossesSpawned = {};
@@ -4605,6 +4623,7 @@ startSurvivalRun = function(){ if (!training) return _startSurvivalRun();
 };
 
 /* Eventos reales del juego. */
+// Gancho: cuando un golpe acierta, emite el evento correspondiente al tipo de ataque.
 const _hitEnemies = hitEnemies;
 hitEnemies = function(a){
   const r = _hitEnemies(a);
@@ -4615,6 +4634,7 @@ hitEnemies = function(a){
   }
   return r;
 };
+// Gancho: detecta un desvío (F) exitoso comprobando que parryT pasó a 0.
 const _hurtP = hurtP;
 hurtP = function(dmg, sx, sy, kb, unb, isP, att, status){
   const wasParry = P.parryT > 0;
@@ -4622,17 +4642,20 @@ hurtP = function(dmg, sx, sy, kb, unb, isP, att, status){
   if (wasParry && r && P.parryT === 0) emit('parry');
   return r;
 };
+// Gancho: abrir la hoguera con E cuenta como lección 'bonfire'.
 const _openShop = openShop;
 openShop = function(){
   _openShop();
   if (training && state === 'shop') emit('bonfire');
 };
+// WASD para la lección 'dirs'. Cada tecla cuenta una vez.
 document.addEventListener('keydown', e => {
   const L = LESSONS[cur];
   if (training && L && L.ev === 'dirs' && state === 'play' && ['KeyW','KeyA','KeyS','KeyD'].includes(e.code) && !dirsSeen.has(e.code)) {
     dirsSeen.add(e.code); emit('dirs');
   }
 });
+// Comprobaciones por frame: rodar, mantener Shift y Furia Demoníaca activa.
 function tick(dt){
   if (!training || state !== 'play') return;
   const L = LESSONS[cur];
@@ -4645,6 +4668,7 @@ function tick(dt){
   }
   if (L.ev === 'devil' && P.devilTrigger) emit('devil');
 }
+// Mantiene la vida del jugador llena durante el entrenamiento y llama a tick() cada frame.
 const _update = update;
 update = function(dt){
   if (training && state === 'play' && !paused) { surviveTime = 0; if (!P.dead) P.hp = P.maxHp; }
@@ -4655,16 +4679,38 @@ update = function(dt){
 $t('tRetry').addEventListener('click', () => { newGame(); setLesson(cur); });
 $t('tSkip').addEventListener('click', () => { if (!done[cur]) done[cur] = true; setLesson(Math.min(cur+1, LESSONS.length-1)); });
 
+// Arranca el entrenamiento (desde la tarjeta o con ?train=1 en la URL).
 function startTraining(){
-  training = true; selectedChar = 'knight';
+  training = true;
   document.getElementById('title').classList.add('hidden');
   document.getElementById('tut').classList.add('on');
   newGame(); setLesson(0);
 }
+// Desactiva el entrenamiento y oculta el panel (al pulsar Encender la Primera Llama o Continuar).
 function stopTraining(){ training = false; document.getElementById('tut').classList.remove('on'); }
-document.getElementById('trainBtn').addEventListener('click', startTraining);
+// Tarjeta 'Entrenamiento' en la lista de personajes. Se añade tras renderizar las clases normales.
+// Si eliges otra clase, pickTraining vuelve a false.
+let pickTraining = false, lastSel = selectedChar;
+const _rcs = renderCharSelect;
+renderCharSelect = function(){
+  if (selectedChar !== lastSel) { pickTraining = false; lastSel = selectedChar; }
+  _rcs();
+  const grid = $('charGrid');
+  if (!grid) return;
+  if (pickTraining) grid.querySelectorAll('.char-card.selected').forEach(c => c.classList.remove('selected'));
+  const card = document.createElement('div');
+  card.className = 'char-card' + (pickTraining ? ' selected' : '');
+  card.innerHTML = '<div class="c-title">Entrenamiento</div><div class="c-sub">ARENA DE PRÁCTICA · SIN OLEADAS</div><div class="c-desc">Aprende las 10 lecciones paso a paso con el mismo combate del juego.</div>';
+  card.onclick = () => { pickTraining = true; snd('pick'); renderCharSelect(); };
+  grid.appendChild(card);
+};
+renderCharSelect();
+// Al pulsar Encender la Primera Llama: si la tarjeta Entrenamiento está elegida, arranca el entrenamiento
+// y corta el evento para que no se inicie la partida normal.
 document.addEventListener('click', e => {
-  if (e.target && (e.target.id === 'startBtn' || e.target.id === 'contBtn')) stopTraining();
+  const id = e.target && e.target.id;
+  if (id === 'startBtn' && pickTraining) { e.stopImmediatePropagation(); startTraining(); }
+  else if (id === 'startBtn' || id === 'contBtn') stopTraining();
 }, true);
 $t('tMenu').addEventListener('click', () => { location.href = location.pathname; });
 if (/[?&]train=1/.test(location.search)) startTraining();
